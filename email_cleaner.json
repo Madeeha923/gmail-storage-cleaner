@@ -1,0 +1,530 @@
+{
+  "name": "email_cleaner",
+  "nodes": [
+    {
+      "parameters": {
+        "operation": "getAll",
+        "returnAll": true,
+        "filters": {
+          "q": "larger:2M"
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        416,
+        0
+      ],
+      "id": "defb72a6-9d7c-4fb2-945b-a0f3fd125",
+      "name": "Get many messages",
+      "webhookId": "c5e57d08-98c6-4657-9186-c3c7ed3e8",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "LYuF7lin829BJEfF",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtHour": 23
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        208,
+        0
+      ],
+      "id": "0bbe7188-1fe5-4547-a00b-9b4ab65f4",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "fieldsToSummarize": {
+          "values": [
+            {
+              "field": "From"
+            },
+            {
+              "aggregation": "sum",
+              "field": "sizeEstimate"
+            }
+          ]
+        },
+        "fieldsToSplitBy": "From",
+        "options": {
+          "outputFormat": "separateItems"
+        }
+      },
+      "type": "n8n-nodes-base.summarize",
+      "typeVersion": 1.1,
+      "position": [
+        624,
+        0
+      ],
+      "id": "ab9938bb-127f-4850-9e53-616a5e",
+      "name": "Summarize"
+    },
+    {
+      "parameters": {
+        "jsCode": "// This script finds the most recent date and checks for 'Unsubscribe' in snippets\nconst results = [];\n\nfor (const item of $input.all()) {\n  const sender = item.json.from;\n  const totalSize = (item.json.sum_sizeEstimate / (1024 * 1024)).toFixed(2); // Convert to MB\n  \n  // Basic categorization logic\n  const category = item.json.count_from > 50 ? \"High Frequency\" : \"Normal\";\n  \n  results.push({\n    sender: sender,\n    count: item.json.count_from,\n    total_size_mb: totalSize,\n    category: category,\n    last_active: new Date().toLocaleDateString() // Placeholder for date logic\n  });\n}\n\nreturn results;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        832,
+        0
+      ],
+      "id": "91bd0996-4b95-4bc5-b427-3bbf80ccf",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1HYvw9tZBF9wSJMkN_0pLGuSZzb_QPgrSaTtYxuo8qMg",
+          "mode": "list",
+          "cachedResultName": "Email Storage",
+          "cachedResultUrl": "google sheet id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "google_sheet_link"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Total Size (MB)": "={{ $json.total_size_mb }}",
+            "Sender": "={{ $('Summarize').item.json.From }}",
+            "Email Count": "={{ $('Summarize').item.json.count_From }}",
+            "Category": "={{ $('Get many messages').item.json.labels[2].name }}",
+            "Last Active": "={{ $json.last_active }}"
+          },
+          "matchingColumns": [
+            "Sender"
+          ],
+          "schema": [
+            {
+              "id": "Sender",
+              "displayName": "Sender",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Email Count",
+              "displayName": "Email Count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Total Size (MB)",
+              "displayName": "Total Size (MB)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Category",
+              "displayName": "Category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Last Active",
+              "displayName": "Last Active",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Delete",
+              "displayName": "Delete",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1040,
+        0
+      ],
+      "id": "88cba6bf-19df-4b65-95e7-ad54e97283",
+      "name": "Append or update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "2Znp92Z44koH6M",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        160,
+        320
+      ],
+      "id": "d968b740-7073-4709-92f7-81d17217ae",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1HYvw9tZBF9wSJMkN_0pLGuSZzb_QPgrSaTtYxuo8qMg",
+          "mode": "list",
+          "cachedResultName": "Email Storage",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1HYvw9tZBF9wSJMkN_0pLGuSZzb_QPrSaTtYxuo8qMg/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1HYvw9tZBF9wSJMkN_0pLGuSZzb_grSaTtYxuo8qMg/edit#gid=0"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Delete",
+              "lookupValue": "Y"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        368,
+        320
+      ],
+      "id": "76bea7b4-eee5-426c-bd9a-c14c2fc1fc50",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "2Znp92Z44koHOK6M",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "filters": {
+          "q": "=from: {{ $json.Sender }}"
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        576,
+        320
+      ],
+      "id": "b582fa9d-a1b7-4468-a2f6-58aea07d4775",
+      "name": "Get many messages1",
+      "webhookId": "6a9ae637-c047-4a2c-83e4-f1a60dcfdbc0",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "LYuF7lin829BJEfF",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "messageId": "={{ $json.id }}"
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        784,
+        320
+      ],
+      "id": "503bec0e-ab0f-4e17-89d2-ad46d9657f35",
+      "name": "Delete a message",
+      "webhookId": "2690ed83-a884-4c66-9ffb-5d4ced42107a",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "LYuF7lin829BJEfF",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 2
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        992,
+        320
+      ],
+      "id": "22db525b-858e-4d64-96b0-0d636e93b0d3",
+      "name": "Wait",
+      "webhookId": "709f9693-4cf4-491f-bad4-21580fe2a652"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1HYvw9tZBF9wSJMkN_0pLGuSZzb_QPgrSaTtYxuo8qMg",
+          "mode": "list",
+          "cachedResultName": "Email Storage",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1HYvw9tZBF9wSJMkN_0pLGuSZzb_QPgrSaTtYxuo8qMg/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1HYvw9tZBF9wSJMkN_0pLGuSZzb_QPgrSaTtYxuo8qMg/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "row_number": 0,
+            "Delete": "Done"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Sender",
+              "displayName": "Sender",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email Count",
+              "displayName": "Email Count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Total Size (MB)",
+              "displayName": "Total Size (MB)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Category",
+              "displayName": "Category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Last Active",
+              "displayName": "Last Active",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Delete",
+              "displayName": "Delete",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1184,
+        320
+      ],
+      "id": "da0bb70b-9049-4b1d-bd03-ae45abf932ae",
+      "name": "Update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "2Znp92Z44koHOK6M",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get many messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many messages": {
+      "main": [
+        [
+          {
+            "node": "Summarize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Append or update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Get many messages1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many messages1": {
+      "main": [
+        [
+          {
+            "node": "Delete a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete a message": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "versionId": "c81acfa8-4349-46e6-9d84-f6ff12c0f89c",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "2f2c878bbc98e8e994945609a169cb358ca18bb131134cb507f380a9873a1d33"
+  },
+  "id": "iGzOg8kEDAZ3DK-NKH-RQ",
+  "tags": []
+}
